@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Cifra</string>
+    <string name="app_tagline">Calculadora privada de alta precisión</string>
+    <string name="action_history">Historial</string>
+    <string name="action_settings">Ajustes</string>
+    <string name="action_copy_result">Copiar resultado</string>
+    <string name="action_copied">Resultado copiado</string>
+    <string name="action_clear_history">Borrar historial</string>
+    <string name="mode_basic">Básica</string>
+    <string name="mode_scientific">Científica</string>
+    <string name="error_division_by_zero">No se puede dividir entre cero</string>
+    <string name="error_invalid_expression">Expresión no válida</string>
+    <string name="error_domain">Error de dominio</string>
+    <string name="error_overflow">Número fuera de rango</string>
+</resources>

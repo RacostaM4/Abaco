@@ -1,0 +1,16 @@
+.gradle/
+build/
+**/build/
+local.properties
+*.log
+.idea/
+*.iml
+.kotlin/
+*.jks
+*.keystore
+keystore.properties
+play-service-account.json
+*.aab
+*.apk
+.DS_Store
+Thumbs.db

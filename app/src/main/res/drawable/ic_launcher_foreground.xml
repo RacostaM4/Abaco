@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle outer geometric calculator frame matching Cifra brand glyph -->
+    <path
+        android:fillColor="#11181F"
+        android:strokeColor="#F4F7FA"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round"
+        android:pathData="M34,26 L74,26 Q80,26 80,32 L80,76 Q80,82 74,82 L34,82 Q28,82 28,76 L28,32 Q28,26 34,26 Z" />
+
+    <!-- Top horizontal divider separating display header and 2x2 grid -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#2E3B46"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M35,38 L73,38" />
+
+    <!-- Display indicator bar (emerald accent) -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M56,31 L71,31 Q72.5,31 72.5,32.5 Q72.5,34 71,34 L56,34 Q54.5,34 54.5,32.5 Q54.5,31 56,31 Z" />
+
+    <!-- Top-left: plus (+) in crisp white -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#F4F7FA"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M43,45 L43,55 M38,50 L48,50" />
+
+    <!-- Top-right: minus (−) in crisp white -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#F4F7FA"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M60,50 L70,50" />
+
+    <!-- Bottom-left: multiply (×) in crisp white -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#F4F7FA"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M39,65 L47,73 M47,65 L39,73" />
+
+    <!-- Bottom-right: equals (=) accented emerald badge -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M59,61 L71,61 Q74,61 74,64 L74,74 Q74,77 71,77 L59,77 Q56,77 56,74 L56,64 Q56,61 59,61 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#0A0D10"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M60.5,66.5 L69.5,66.5 M60.5,71.5 L69.5,71.5" />
+</vector>
