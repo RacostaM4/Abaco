@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Cifra</string>
+    <string name="app_name">Ábaco</string>
     <string name="app_tagline">Calculadora privada de alta precisión</string>
     <string name="action_history">Historial</string>
     <string name="action_settings">Ajustes</string>

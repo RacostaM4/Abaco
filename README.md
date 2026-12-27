@@ -1,4 +1,4 @@
-# Cifra (`NoctuaCalculadora`)
+# Ábaco (`Abaco`)
 
 Calculadora privada de **alta precisión** y **100% offline** del ecosistema **Noctua Security** (`com.noctuasilens.calculadora`), construida en Kotlin + Jetpack Compose + Material 3 sobre [`noctua-core`](https://github.com/RacostaM4/noctua-core).
 
@@ -23,6 +23,6 @@ Requiere el repositorio hermano `../noctua-core` y JDK 17/21 + Android SDK 36:
 ```
 
 ## Privacidad y soporte
-- **Aviso de Privacidad (LFPDPPP):** https://racostam4.github.io/NoctuaCalculadora/privacy.html
+- **Aviso de Privacidad (LFPDPPP):** https://racostam4.github.io/Abaco/privacy.html
 - **Soporte:** `soporte@noctuasecurity.org`
 - **Privacidad / ARCO:** `privacidad@noctuasecurity.org`

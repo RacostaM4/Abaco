@@ -54,24 +54,24 @@ class MainActivity : ComponentActivity() {
 
             val aboutConfig = remember {
                 NoctuaAboutConfig(
-                    brand = NoctuaAppBrand.CIFRA,
-                    appName = "Cifra",
+                    brand = NoctuaAppBrand.ABACO,
+                    appName = "Ábaco",
                     versionName = "0.1.0",
                     versionCode = 1,
                     securityBadgeEs = "100% Offline · DECIMAL128 · AES-256-GCM · 0 red",
                     securityBadgeEn = "100% Offline · DECIMAL128 · AES-256-GCM · 0 network",
                     supportEmail = "soporte@noctuasecurity.org",
                     privacyEmail = "privacidad@noctuasecurity.org",
-                    privacyPolicyUrl = "https://racostam4.github.io/NoctuaCalculadora/privacy.html",
-                    repositoryUrl = "https://github.com/RacostaM4/NoctuaCalculadora",
+                    privacyPolicyUrl = "https://racostam4.github.io/Abaco/privacy.html",
+                    repositoryUrl = "https://github.com/RacostaM4/Abaco",
                     internetPermissionDeclared = false,
                     faqsEs = listOf(
                         NoctuaFaqItem(
                             question = "¿Por qué 0.1 + 0.2 da exactamente 0.3?",
-                            answer = "Cifra usa aritmética decimal de alta precisión (BigDecimal DECIMAL128) en lugar de punto flotante binario."
+                            answer = "Ábaco usa aritmética decimal de alta precisión (BigDecimal DECIMAL128) en lugar de punto flotante binario."
                         ),
                         NoctuaFaqItem(
-                            question = "¿Cifra envía mis cálculos a internet?",
+                            question = "¿Ábaco envía mis cálculos a internet?",
                             answer = "No. La app no declara el permiso INTERNET ni contiene analítica, anuncios o rastreadores."
                         ),
                         NoctuaFaqItem(
@@ -86,10 +86,10 @@ class MainActivity : ComponentActivity() {
                     faqsEn = listOf(
                         NoctuaFaqItem(
                             question = "Why does 0.1 + 0.2 equal exactly 0.3?",
-                            answer = "Cifra uses high-precision base-10 decimal math (BigDecimal DECIMAL128) instead of binary floating-point."
+                            answer = "Ábaco uses high-precision base-10 decimal math (BigDecimal DECIMAL128) instead of binary floating-point."
                         ),
                         NoctuaFaqItem(
-                            question = "Does Cifra send my calculations online?",
+                            question = "Does Ábaco send my calculations online?",
                             answer = "No. The app does not declare the INTERNET permission and includes zero analytics, ads, or trackers."
                         ),
                         NoctuaFaqItem(
@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                         when {
                             showSplash -> {
                                 NoctuaBrandSplash(
-                                    brand = NoctuaAppBrand.CIFRA,
+                                    brand = NoctuaAppBrand.ABACO,
                                     onFinished = { showSplash = false }
                                 )
                             }

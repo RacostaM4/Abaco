@@ -134,7 +134,7 @@ fun CifraHomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Cifra",
+                        text = "Ábaco",
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Bold
                         ),
@@ -227,7 +227,7 @@ fun CifraHomeScreen(
                                     val value = onCopyResult()
                                     if (value.isNotEmpty()) {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        cm?.setPrimaryClip(ClipData.newPlainText("Cifra", value))
+                                        cm?.setPrimaryClip(ClipData.newPlainText("Ábaco", value))
                                         haptics.securityConfirm()
                                         Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
                                     }

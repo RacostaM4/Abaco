@@ -231,8 +231,8 @@ fun CifraSettingsScreen(
                         NoctuaListRow(
                             title = ctr("Bloquear capturas (FLAG_SECURE)", "Block screenshots (FLAG_SECURE)"),
                             subtitle = ctr(
-                                "Oculta Cifra en recientes y bloquea capturas de pantalla.",
-                                "Hides Cifra in recents and blocks screenshots."
+                                "Oculta Ábaco en recientes y bloquea capturas de pantalla.",
+                                "Hides Ábaco in recents and blocks screenshots."
                             ),
                             leadingContent = {
                                 Icon(
