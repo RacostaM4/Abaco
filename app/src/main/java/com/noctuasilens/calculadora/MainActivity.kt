@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 NoctuaAboutConfig(
                     brand = NoctuaAppBrand.ABACO,
                     appName = "Ábaco",
-                    versionName = "0.1.0",
+                    versionName = "0.1.0-alpha",
                     versionCode = 1,
                     securityBadgeEs = "100% Offline · DECIMAL128 · AES-256-GCM · 0 red",
                     securityBadgeEn = "100% Offline · DECIMAL128 · AES-256-GCM · 0 network",
