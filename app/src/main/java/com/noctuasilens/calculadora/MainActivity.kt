@@ -1,5 +1,6 @@
 package com.noctuasilens.calculadora
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -9,6 +10,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.noctuasilens.calculadora.domain.model.AbacoMode
 import com.noctuasilens.calculadora.domain.model.CifraLanguage
+import com.noctuasilens.core.security.NoctuaShortcutHelper
+import com.noctuasilens.core.security.NoctuaShortcutSpec
 import com.noctuasilens.calculadora.ui.history.HistorySheet
 import com.noctuasilens.calculadora.ui.home.CifraHomeScreen
 import com.noctuasilens.calculadora.ui.i18n.LocalCifraLanguage
@@ -43,6 +48,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleShortcutIntent(intent)
 
         setContent {
             val uiState by viewModel.uiState.collectAsState()
@@ -50,14 +56,42 @@ class MainActivity : ComponentActivity() {
             val isEnglish = uiState.settings.language == CifraLanguage.EN
             val spotlightController = rememberNoctuaSpotlightController()
 
+            LaunchedEffect(isEnglish) {
+                NoctuaShortcutHelper.publishDynamicShortcuts(
+                    context = this@MainActivity,
+                    shortcuts = listOf(
+                        NoctuaShortcutSpec(
+                            id = "programmer",
+                            shortLabel = if (isEnglish) "Programmer" else "Programador",
+                            longLabel = if (isEnglish) "64-bit Programmer Mode" else "Modo Programador 64-bit",
+                            iconRes = R.mipmap.ic_launcher,
+                            intent = Intent(this@MainActivity, MainActivity::class.java).apply {
+                                action = Intent.ACTION_VIEW
+                                putExtra(EXTRA_START_MODE, AbacoMode.PROGRAMMER.name)
+                            }
+                        ),
+                        NoctuaShortcutSpec(
+                            id = "grapher",
+                            shortLabel = if (isEnglish) "Grapher" else "Gráfica",
+                            longLabel = if (isEnglish) "Interactive Function Grapher" else "Graficador de funciones",
+                            iconRes = R.mipmap.ic_launcher,
+                            intent = Intent(this@MainActivity, MainActivity::class.java).apply {
+                                action = Intent.ACTION_VIEW
+                                putExtra(EXTRA_START_MODE, AbacoMode.GRAPH.name)
+                            }
+                        )
+                    )
+                )
+            }
+
             SecureScreenEffect(enabled = uiState.settings.flagSecureEnabled)
 
             val aboutConfig = remember {
                 NoctuaAboutConfig(
                     brand = NoctuaAppBrand.ABACO,
                     appName = "Ábaco",
-                    versionName = "0.1.0-alpha",
-                    versionCode = 1,
+                    versionName = "0.2.0-alpha",
+                    versionCode = 2,
                     securityBadgeEs = "100% Offline · DECIMAL128 · AES-256-GCM · 0 red",
                     securityBadgeEn = "100% Offline · DECIMAL128 · AES-256-GCM · 0 network",
                     supportEmail = "soporte@noctuasecurity.org",
@@ -236,6 +270,7 @@ class MainActivity : ComponentActivity() {
                                     onCopyResult = viewModel::copyableValue,
                                     onToggleScientific = viewModel::toggleScientificExpanded,
                                     onToggleAngleMode = viewModel::toggleAngleMode,
+                                    onSelectMode = viewModel::setMode,
                                     onOpenHistory = viewModel::openHistorySheet,
                                     onOpenSettings = { viewModel.navigateTo(ActiveScreen.SETTINGS) }
                                 )
@@ -245,6 +280,7 @@ class MainActivity : ComponentActivity() {
                                         history = uiState.history,
                                         historyEnabled = uiState.settings.historyEnabled,
                                         onSelectEntry = viewModel::reuseHistoryEntry,
+                                        onUpdateLabel = viewModel::updateHistoryLabel,
                                         onClearHistory = viewModel::clearHistory,
                                         onDismiss = viewModel::closeHistorySheet
                                     )
@@ -264,5 +300,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShortcutIntent(intent)
+    }
+
+    private fun handleShortcutIntent(intent: Intent?) {
+        val modeName = intent?.getStringExtra(EXTRA_START_MODE) ?: return
+        val mode = runCatching { AbacoMode.valueOf(modeName) }.getOrNull() ?: return
+        viewModel.setMode(mode)
+    }
+
+    companion object {
+        const val EXTRA_START_MODE = "com.noctuasilens.calculadora.EXTRA_START_MODE"
     }
 }

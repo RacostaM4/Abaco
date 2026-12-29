@@ -12,4 +12,9 @@
     <string name="error_invalid_expression">Invalid expression</string>
     <string name="error_domain">Domain error</string>
     <string name="error_overflow">Number out of range</string>
+    <string name="tile_abaco_label">Ábaco</string>
+    <string name="shortcut_programmer_short">Programmer</string>
+    <string name="shortcut_programmer_long">64-bit Programmer Mode</string>
+    <string name="shortcut_grapher_short">Grapher</string>
+    <string name="shortcut_grapher_long">Interactive Function Grapher</string>
 </resources>

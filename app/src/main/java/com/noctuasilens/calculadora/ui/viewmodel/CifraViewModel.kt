@@ -8,6 +8,7 @@ import com.noctuasilens.calculadora.data.storage.EncryptedHistoryRepository
 import com.noctuasilens.calculadora.domain.CifraMathEngine
 import com.noctuasilens.calculadora.domain.EvalResult
 import com.noctuasilens.calculadora.domain.MathErrorType
+import com.noctuasilens.calculadora.domain.model.AbacoMode
 import com.noctuasilens.calculadora.domain.model.AngleMode
 import com.noctuasilens.calculadora.domain.model.CifraLanguage
 import com.noctuasilens.calculadora.domain.model.CifraSettings
@@ -31,6 +32,7 @@ enum class ActiveScreen {
 data class CifraUiState(
     val settings: CifraSettings = CifraSettings(),
     val activeScreen: ActiveScreen = ActiveScreen.HOME,
+    val activeMode: AbacoMode = AbacoMode.BASIC,
     val expression: String = "",
     val previewResult: String = "",
     val justEvaluated: Boolean = false,
@@ -73,6 +75,18 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
     // Navigation
     fun navigateTo(screen: ActiveScreen) {
         _uiState.update { it.copy(activeScreen = screen, isHistorySheetOpen = false) }
+    }
+
+    fun setMode(mode: AbacoMode) {
+        val sci = when (mode) {
+            AbacoMode.SCIENTIFIC -> true
+            AbacoMode.BASIC -> false
+            else -> _uiState.value.settings.scientificExpanded
+        }
+        if (sci != _uiState.value.settings.scientificExpanded) {
+            persistSettings(_uiState.value.settings.copy(scientificExpanded = sci))
+        }
+        _uiState.update { it.copy(activeMode = mode) }
     }
 
     fun openHistorySheet() {
@@ -124,6 +138,9 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleScientificExpanded() {
         val next = !_uiState.value.settings.scientificExpanded
         persistSettings(_uiState.value.settings.copy(scientificExpanded = next))
+        _uiState.update {
+            it.copy(activeMode = if (next) AbacoMode.SCIENTIFIC else AbacoMode.BASIC)
+        }
     }
 
     fun toggleAngleMode() {
@@ -329,6 +346,19 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
     fun reuseHistoryEntry(entry: HistoryEntry) {
         updateExpression(entry.result, justEvaluated = false)
         _uiState.update { it.copy(isHistorySheetOpen = false) }
+    }
+
+    fun updateHistoryLabel(entryId: String, label: String) {
+        val trimmed = label.trim().take(48)
+        val updated = _uiState.value.history.map { entry ->
+            if (entry.id == entryId) entry.copy(label = trimmed) else entry
+        }
+        _uiState.update { it.copy(history = updated) }
+        if (_uiState.value.settings.historyEnabled) {
+            viewModelScope.launch(Dispatchers.IO) {
+                historyRepository.saveHistory(updated)
+            }
+        }
     }
 
     fun clearHistory() {

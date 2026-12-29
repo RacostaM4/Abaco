@@ -12,4 +12,9 @@
     <string name="error_invalid_expression">Expresión no válida</string>
     <string name="error_domain">Error de dominio</string>
     <string name="error_overflow">Número fuera de rango</string>
+    <string name="tile_abaco_label">Ábaco</string>
+    <string name="shortcut_programmer_short">Programador</string>
+    <string name="shortcut_programmer_long">Modo Programador 64-bit</string>
+    <string name="shortcut_grapher_short">Gráfica</string>
+    <string name="shortcut_grapher_long">Graficador de funciones</string>
 </resources>

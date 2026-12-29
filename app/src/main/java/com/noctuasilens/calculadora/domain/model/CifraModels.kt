@@ -9,8 +9,18 @@ data class HistoryEntry(
     val id: String,
     val expression: String,
     val result: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val label: String = ""
 )
+
+@Serializable
+enum class AbacoMode {
+    BASIC,
+    SCIENTIFIC,
+    PROGRAMMER,
+    CONVERTER_FINANCE,
+    GRAPH
+}
 
 @Serializable
 enum class AngleMode {

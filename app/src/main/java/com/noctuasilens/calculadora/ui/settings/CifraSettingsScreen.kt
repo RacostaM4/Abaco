@@ -30,20 +30,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.noctuasilens.calculadora.domain.model.CifraLanguage
 import com.noctuasilens.calculadora.domain.model.CifraSettings
+import com.noctuasilens.calculadora.ui.i18n.LocalCifraLanguage
 import com.noctuasilens.calculadora.ui.i18n.ctr
+import com.noctuasilens.core.crypto.AndroidKeyStoreProvider
+import com.noctuasilens.core.crypto.HardwareSecurityTier
 import com.noctuasilens.core.design.NoctuaThemeMode
 import com.noctuasilens.core.design.NoctuaThemeTokens
 import com.noctuasilens.core.design.designsystem.NoctuaGroupedSurface
 import com.noctuasilens.core.design.designsystem.NoctuaHalftoneBackground
+import com.noctuasilens.core.design.designsystem.NoctuaHardwareSecurityBadge
 import com.noctuasilens.core.design.designsystem.NoctuaListRow
 import com.noctuasilens.core.design.designsystem.NoctuaPersonality
 import com.noctuasilens.core.design.designsystem.NoctuaPersonalitySelector
 import com.noctuasilens.core.design.designsystem.NoctuaSectionHeader
+import com.noctuasilens.core.design.designsystem.NoctuaSecurityBadgeLevel
 import com.noctuasilens.core.design.designsystem.NoctuaSegmentedFilter
 import com.noctuasilens.core.design.designsystem.NoctuaSurfaceDivider
 import com.noctuasilens.core.design.designsystem.rememberNoctuaHaptics
@@ -66,6 +73,16 @@ fun CifraSettingsScreen(
     val colors = NoctuaThemeTokens.colors
     val spacing = NoctuaThemeTokens.spacing
     val haptics = rememberNoctuaHaptics()
+    val context = LocalContext.current
+    val isEnglish = LocalCifraLanguage.current == CifraLanguage.EN
+    val badgeLevel = remember(context) {
+        when (AndroidKeyStoreProvider.detectDeviceHardwareTier(context)) {
+            HardwareSecurityTier.STRONGBOX -> NoctuaSecurityBadgeLevel.STRONGBOX
+            HardwareSecurityTier.TEE_HARDWARE -> NoctuaSecurityBadgeLevel.TEE_HARDWARE
+            HardwareSecurityTier.SOFTWARE -> NoctuaSecurityBadgeLevel.SOFTWARE
+            HardwareSecurityTier.UNKNOWN -> NoctuaSecurityBadgeLevel.UNKNOWN
+        }
+    }
 
     val themeOptions = listOf(
         ctr("Oscuro", "Dark"),
@@ -168,6 +185,10 @@ fun CifraSettingsScreen(
                 // 4. Privacy & Encrypted History
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NoctuaSectionHeader(title = ctr("Privacidad y seguridad", "Privacy & security"))
+                    NoctuaHardwareSecurityBadge(
+                        level = badgeLevel,
+                        isEnglish = isEnglish
+                    )
                     NoctuaGroupedSurface {
                         NoctuaListRow(
                             title = ctr("Historial cifrado", "Encrypted history"),

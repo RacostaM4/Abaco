@@ -55,10 +55,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noctuasilens.calculadora.domain.model.AbacoMode
 import com.noctuasilens.calculadora.domain.model.AngleMode
+import com.noctuasilens.calculadora.ui.converter.ConverterFinanceScreen
+import com.noctuasilens.calculadora.ui.graph.FunctionGrapherScreen
 import com.noctuasilens.calculadora.ui.i18n.LocalCifraLanguage
 import com.noctuasilens.calculadora.ui.i18n.ctr
 import com.noctuasilens.calculadora.ui.i18n.mathErrorLabel
+import com.noctuasilens.calculadora.ui.programmer.ProgrammerScreen
 import com.noctuasilens.calculadora.ui.viewmodel.CifraUiState
 import com.noctuasilens.core.design.NoctuaThemeTokens
 import com.noctuasilens.core.design.designsystem.NoctuaHalftoneBackground
@@ -94,6 +98,7 @@ fun CifraHomeScreen(
     onCopyResult: () -> String,
     onToggleScientific: () -> Unit,
     onToggleAngleMode: () -> Unit,
+    onSelectMode: (AbacoMode) -> Unit = {},
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -140,7 +145,7 @@ fun CifraHomeScreen(
                         ),
                         color = colors.textPrimary
                     )
-                    if (uiState.settings.scientificExpanded) {
+                    if (uiState.activeMode == AbacoMode.SCIENTIFIC || uiState.activeMode == AbacoMode.BASIC && uiState.settings.scientificExpanded) {
                         AngleModePill(
                             angleMode = uiState.settings.angleMode,
                             onClick = {
@@ -184,6 +189,62 @@ fun CifraHomeScreen(
                     }
                 }
             }
+
+            // Mode selector strip (Basic / Sci / Prog / Conv+Fin / Graph)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val modes = listOf(
+                    AbacoMode.BASIC to ctr("Básica", "Basic"),
+                    AbacoMode.SCIENTIFIC to ctr("Científica", "Sci"),
+                    AbacoMode.PROGRAMMER to ctr("Prog 64b", "Prog"),
+                    AbacoMode.CONVERTER_FINANCE to ctr("Conv+Fin", "Conv+Fin"),
+                    AbacoMode.GRAPH to ctr("Gráfica", "Graph")
+                )
+                modes.forEach { (mode, label) ->
+                    val selected = uiState.activeMode == mode
+                    Surface(
+                        modifier = Modifier
+                            .noctuaPressScale(pressedScale = 0.95f)
+                            .clip(shapes.indicator)
+                            .clickable {
+                                haptics.subtlePress()
+                                onSelectMode(mode)
+                            },
+                        shape = shapes.indicator,
+                        color = if (selected) colors.primary else colors.surface,
+                        border = BorderStroke(
+                            width = if (personality == NoctuaPersonality.MANGA) 1.5.dp else 1.dp,
+                            color = if (selected) colors.primary else colors.border
+                        )
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (selected) colors.background else colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            when (uiState.activeMode) {
+                AbacoMode.PROGRAMMER -> {
+                    ProgrammerScreen(modifier = Modifier.weight(1f))
+                }
+                AbacoMode.CONVERTER_FINANCE -> {
+                    ConverterFinanceScreen(modifier = Modifier.weight(1f))
+                }
+                AbacoMode.GRAPH -> {
+                    FunctionGrapherScreen(modifier = Modifier.weight(1f))
+                }
+                AbacoMode.BASIC, AbacoMode.SCIENTIFIC -> {
 
             // 2. Generous Tabular-Nums Display Panel
             NoctuaPanel(
@@ -505,6 +566,8 @@ fun CifraHomeScreen(
                         val ok = onEvaluate()
                         if (ok) haptics.securityConfirm() else haptics.caution()
                     }
+                }
+            }
                 }
             }
         }

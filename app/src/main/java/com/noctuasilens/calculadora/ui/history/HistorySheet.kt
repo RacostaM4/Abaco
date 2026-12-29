@@ -15,17 +15,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +58,7 @@ fun HistorySheet(
     history: List<HistoryEntry>,
     historyEnabled: Boolean,
     onSelectEntry: (HistoryEntry) -> Unit,
+    onUpdateLabel: (String, String) -> Unit = { _, _ -> },
     onClearHistory: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -58,6 +66,8 @@ fun HistorySheet(
     val haptics = rememberNoctuaHaptics()
     val language = LocalCifraLanguage.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
+    var labelDraft by remember { mutableStateOf("") }
 
     val formatter = remember(language) {
         val locale = Locale.getDefault()
@@ -179,13 +189,42 @@ fun HistorySheet(
                                     .padding(vertical = 12.dp, horizontal = 4.dp),
                                 horizontalAlignment = Alignment.End
                             ) {
-                                Text(
-                                    text = timeLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textMuted,
+                                Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Start
-                                )
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (entry.label.isNotBlank()) {
+                                            "${entry.label} · $timeLabel"
+                                        } else {
+                                            timeLabel
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (entry.label.isNotBlank()) FontWeight.Bold else FontWeight.Normal
+                                        ),
+                                        color = if (entry.label.isNotBlank()) colors.primary else colors.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                        textAlign = TextAlign.Start
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            haptics.subtlePress()
+                                            labelDraft = entry.label
+                                            editingEntry = entry
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = ctr("Nombrar cálculo", "Name calculation"),
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = entry.expression,
@@ -215,5 +254,46 @@ fun HistorySheet(
                 }
             }
         }
+    }
+
+    val target = editingEntry
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { editingEntry = null },
+            containerColor = colors.surface,
+            title = {
+                Text(
+                    text = ctr("Nombrar cálculo", "Name calculation"),
+                    color = colors.textPrimary
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = labelDraft,
+                    onValueChange = { labelDraft = it.take(48) },
+                    singleLine = true,
+                    placeholder = {
+                        Text(ctr("Ej. Renta marzo", "e.g. March rent"))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        haptics.securityConfirm()
+                        onUpdateLabel(target.id, labelDraft)
+                        editingEntry = null
+                    }
+                ) {
+                    Text(ctr("Guardar", "Save"), color = colors.primary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingEntry = null }) {
+                    Text(ctr("Cancelar", "Cancel"), color = colors.textSecondary)
+                }
+            }
+        )
     }
 }
