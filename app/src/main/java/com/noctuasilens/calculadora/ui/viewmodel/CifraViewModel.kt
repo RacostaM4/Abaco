@@ -16,6 +16,7 @@ import com.noctuasilens.calculadora.domain.model.HistoryEntry
 import com.noctuasilens.core.design.NoctuaThemeMode
 import com.noctuasilens.core.design.designsystem.NoctuaPersonality
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,7 @@ data class CifraUiState(
     val justEvaluated: Boolean = false,
     val errorType: MathErrorType? = null,
     val history: List<HistoryEntry> = emptyList(),
+    val historyLoadFailed: Boolean = false,
     val isHistorySheetOpen: Boolean = false,
     val isReplayingOnboarding: Boolean = false
 )
@@ -54,6 +56,8 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
     )
     val uiState: StateFlow<CifraUiState> = _uiState.asStateFlow()
 
+    private var historyLoadJob: Job? = null
+
     init {
         if (_uiState.value.settings.historyEnabled) {
             loadHistoryAsync()
@@ -61,9 +65,15 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadHistoryAsync() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val loaded = historyRepository.loadHistory()
-            _uiState.update { it.copy(history = loaded) }
+        historyLoadJob?.cancel()
+        historyLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            historyRepository.loadHistoryResult()
+                .onSuccess { loaded ->
+                    _uiState.update { it.copy(history = loaded, historyLoadFailed = false) }
+                }
+                .onFailure {
+                    _uiState.update { it.copy(history = emptyList(), historyLoadFailed = true) }
+                }
         }
     }
 
@@ -131,7 +141,9 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
         if (enabled) {
             loadHistoryAsync()
         } else {
-            _uiState.update { it.copy(history = emptyList()) }
+            historyLoadJob?.cancel()
+            historyLoadJob = null
+            _uiState.update { it.copy(history = emptyList(), historyLoadFailed = false) }
         }
     }
 
@@ -280,7 +292,7 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
         return when (result) {
             is EvalResult.Success -> {
                 val formatted = result.formatted
-                val shouldRecord = state.settings.historyEnabled && raw != formatted
+                val shouldRecord = state.settings.historyEnabled && !state.historyLoadFailed && raw != formatted
                 if (shouldRecord) {
                     val entry = HistoryEntry(
                         id = UUID.randomUUID().toString(),
@@ -299,8 +311,12 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
                             history = updatedHistory
                         )
                     }
+                    val pendingLoad = historyLoadJob
                     viewModelScope.launch(Dispatchers.IO) {
-                        historyRepository.saveHistory(updatedHistory)
+                        pendingLoad?.join()
+                        if (!historyRepository.lastLoadFailed) {
+                            runCatching { historyRepository.saveHistory(updatedHistory) }
+                        }
                     }
                 } else {
                     _uiState.update {
@@ -354,15 +370,21 @@ class CifraViewModel(application: Application) : AndroidViewModel(application) {
             if (entry.id == entryId) entry.copy(label = trimmed) else entry
         }
         _uiState.update { it.copy(history = updated) }
-        if (_uiState.value.settings.historyEnabled) {
+        if (_uiState.value.settings.historyEnabled && !_uiState.value.historyLoadFailed) {
+            val pendingLoad = historyLoadJob
             viewModelScope.launch(Dispatchers.IO) {
-                historyRepository.saveHistory(updated)
+                pendingLoad?.join()
+                if (!historyRepository.lastLoadFailed) {
+                    runCatching { historyRepository.saveHistory(updated) }
+                }
             }
         }
     }
 
     fun clearHistory() {
-        _uiState.update { it.copy(history = emptyList()) }
+        historyLoadJob?.cancel()
+        historyLoadJob = null
+        _uiState.update { it.copy(history = emptyList(), historyLoadFailed = false) }
         viewModelScope.launch(Dispatchers.IO) {
             historyRepository.wipeAll()
         }

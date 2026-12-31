@@ -17,6 +17,10 @@ import kotlin.math.tan
  */
 object FunctionExpressionEvaluator {
 
+    const val MAX_EXPRESSION_LENGTH = 256
+    const val MAX_TOKENS = 128
+    const val MAX_AST_DEPTH = 48
+
     sealed interface Expr {
         fun eval(x: Double): Double
 
@@ -86,6 +90,7 @@ object FunctionExpressionEvaluator {
      * Parses [rawExpression] into a reusable [CompiledFunction], or returns `null` if invalid.
      */
     fun compile(rawExpression: String): CompiledFunction? {
+        if (rawExpression.length > MAX_EXPRESSION_LENGTH) return null
         val cleaned = rawExpression.trim()
         if (cleaned.isEmpty()) return null
         return try {
@@ -95,6 +100,8 @@ object FunctionExpressionEvaluator {
             val parser = Parser(tokens)
             val ast = parser.parse()
             CompiledFunction(ast)
+        } catch (_: NumberFormatException) {
+            null
         } catch (_: IllegalArgumentException) {
             null
         }
@@ -126,6 +133,12 @@ object FunctionExpressionEvaluator {
 
     private fun tokenize(input: String): List<Token> {
         val out = mutableListOf<Token>()
+        fun addToken(token: Token) {
+            if (out.size >= MAX_TOKENS) {
+                throw IllegalArgumentException("Too many tokens")
+            }
+            out.add(token)
+        }
         var i = 0
         val n = input.length
 
@@ -143,28 +156,44 @@ object FunctionExpressionEvaluator {
                         }
                         i++
                     }
+                    // Support scientific notation literals (e.g., 1e-2) while rejecting non-finite overflows (e.g., 1e999999999)
+                    if (i < n && (input[i] == 'E' || input[i] == 'e')) {
+                        val lookahead = i + 1
+                        val isSci = lookahead < n && (
+                            input[lookahead].isDigit() ||
+                                ((input[lookahead] == '+' || input[lookahead] == '-') &&
+                                    lookahead + 1 < n && input[lookahead + 1].isDigit())
+                            )
+                        if (isSci) {
+                            i++
+                            if (input[i] == '+' || input[i] == '-') i++
+                            while (i < n && input[i].isDigit()) i++
+                        }
+                    }
                     val numStr = input.substring(start, i)
                     if (numStr == ".") throw IllegalArgumentException("Invalid number")
-                    out.add(Token.Num(numStr.toDouble()))
+                    val parsed = numStr.toDouble()
+                    if (!parsed.isFinite()) throw IllegalArgumentException("Non-finite number")
+                    addToken(Token.Num(parsed))
                 }
-                ch == '+' -> { out.add(Token.Op('+')); i++ }
-                ch == '-' || ch == '−' -> { out.add(Token.Op('-')); i++ }
-                ch == '*' || ch == '×' || ch == '·' -> { out.add(Token.Op('*')); i++ }
-                ch == '/' || ch == '÷' -> { out.add(Token.Op('/')); i++ }
-                ch == '^' -> { out.add(Token.Op('^')); i++ }
-                ch == '√' -> { out.add(Token.Fn("sqrt")); i++ }
-                ch == 'π' -> { out.add(Token.Const(Math.PI)); i++ }
-                ch == '(' -> { out.add(Token.LParen); i++ }
-                ch == ')' -> { out.add(Token.RParen); i++ }
+                ch == '+' -> { addToken(Token.Op('+')); i++ }
+                ch == '-' || ch == '−' -> { addToken(Token.Op('-')); i++ }
+                ch == '*' || ch == '×' || ch == '·' -> { addToken(Token.Op('*')); i++ }
+                ch == '/' || ch == '÷' -> { addToken(Token.Op('/')); i++ }
+                ch == '^' -> { addToken(Token.Op('^')); i++ }
+                ch == '√' -> { addToken(Token.Fn("sqrt")); i++ }
+                ch == 'π' -> { addToken(Token.Const(Math.PI)); i++ }
+                ch == '(' -> { addToken(Token.LParen); i++ }
+                ch == ')' -> { addToken(Token.RParen); i++ }
                 ch.isLetter() -> {
                     val start = i
                     while (i < n && input[i].isLetter()) i++
                     val word = input.substring(start, i).lowercase()
                     when (word) {
-                        "x" -> out.add(Token.VarX)
-                        "pi" -> out.add(Token.Const(Math.PI))
-                        "e" -> out.add(Token.Const(Math.E))
-                        "sin", "cos", "tan", "sqrt", "abs", "ln", "log" -> out.add(Token.Fn(word))
+                        "x" -> addToken(Token.VarX)
+                        "pi" -> addToken(Token.Const(Math.PI))
+                        "e" -> addToken(Token.Const(Math.E))
+                        "sin", "cos", "tan", "sqrt", "abs", "ln", "log" -> addToken(Token.Fn(word))
                         else -> throw IllegalArgumentException("Unknown token: $word")
                     }
                 }
@@ -183,7 +212,11 @@ object FunctionExpressionEvaluator {
                 else -> {}
             }
         }
-        return if (balance > 0) tokens + List(balance) { Token.RParen } else tokens
+        if (balance <= 0) return tokens
+        if (tokens.size + balance > MAX_TOKENS) {
+            throw IllegalArgumentException("Too many tokens")
+        }
+        return tokens + List(balance) { Token.RParen }
     }
 
     private fun insertImplicitMultiplication(tokens: List<Token>): List<Token> {
@@ -196,8 +229,14 @@ object FunctionExpressionEvaluator {
                 val prevEndsValue = prev is Token.Num || prev is Token.VarX || prev is Token.Const || prev is Token.RParen
                 val curStartsValue = cur is Token.Num || cur is Token.VarX || cur is Token.Const || cur is Token.Fn || cur is Token.LParen
                 if (prevEndsValue && curStartsValue) {
+                    if (out.size >= MAX_TOKENS) {
+                        throw IllegalArgumentException("Too many tokens")
+                    }
                     out.add(Token.Op('*'))
                 }
+            }
+            if (out.size >= MAX_TOKENS) {
+                throw IllegalArgumentException("Too many tokens")
             }
             out.add(cur)
         }
@@ -206,6 +245,18 @@ object FunctionExpressionEvaluator {
 
     private class Parser(private val tokens: List<Token>) {
         private var pos = 0
+        private var depth = 0
+
+        private inline fun <T> withDepth(block: () -> T): T {
+            if (++depth > MAX_AST_DEPTH) {
+                throw IllegalArgumentException("Expression depth exceeded")
+            }
+            return try {
+                block()
+            } finally {
+                depth--
+            }
+        }
 
         private fun peek(): Token? = if (pos < tokens.size) tokens[pos] else null
         private fun consume(): Token = tokens[pos++]
@@ -216,7 +267,7 @@ object FunctionExpressionEvaluator {
             return expr
         }
 
-        private fun parseAddSub(): Expr {
+        private fun parseAddSub(): Expr = withDepth {
             var left = parseMulDiv()
             while (true) {
                 val next = peek()
@@ -228,7 +279,7 @@ object FunctionExpressionEvaluator {
                     break
                 }
             }
-            return left
+            left
         }
 
         private fun parseMulDiv(): Expr {
@@ -251,11 +302,11 @@ object FunctionExpressionEvaluator {
             return when {
                 next is Token.Op && next.ch == '+' -> {
                     consume()
-                    parseUnary()
+                    withDepth { parseUnary() }
                 }
                 next is Token.Op && next.ch == '-' -> {
                     consume()
-                    Expr.UnaryNeg(parseUnary())
+                    Expr.UnaryNeg(withDepth { parseUnary() })
                 }
                 else -> parsePower()
             }
@@ -266,7 +317,7 @@ object FunctionExpressionEvaluator {
             val next = peek()
             return if (next is Token.Op && next.ch == '^') {
                 consume()
-                val exp = parseUnary()
+                val exp = withDepth { parseUnary() }
                 Expr.Binary('^', base, exp)
             } else {
                 base
@@ -288,7 +339,7 @@ object FunctionExpressionEvaluator {
                         consume()
                         inner
                     } else {
-                        parseUnary()
+                        withDepth { parseUnary() }
                     }
                     Expr.Func(next.name, arg)
                 }

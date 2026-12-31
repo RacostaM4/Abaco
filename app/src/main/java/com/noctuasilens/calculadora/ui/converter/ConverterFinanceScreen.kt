@@ -348,8 +348,12 @@ private fun CompoundInterestCard() {
     var compStr by remember { mutableStateOf("12") }
 
     val result = remember(principalStr, rateStr, yearsStr, compStr) {
-        val p = principalStr.toBigDecimalOrNull() ?: return@remember null
-        val r = rateStr.toBigDecimalOrNull() ?: return@remember null
+        val p = principalStr.toBigDecimalOrNull()
+            ?.takeIf { it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+            ?: return@remember null
+        val r = rateStr.toBigDecimalOrNull()
+            ?.takeIf { it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+            ?: return@remember null
         val y = yearsStr.toIntOrNull()?.coerceIn(0, 100) ?: return@remember null
         val n = compStr.toIntOrNull()?.coerceIn(1, 365) ?: return@remember null
         runCatching { UnitAndFinanceEngine.calculateCompoundInterest(p, r, y, n) }.getOrNull()
@@ -423,8 +427,12 @@ private fun LoanAmortizationCard() {
     var monthsStr by remember { mutableStateOf("24") }
 
     val result = remember(principalStr, rateStr, monthsStr) {
-        val p = principalStr.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO } ?: return@remember null
-        val r = rateStr.toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO } ?: return@remember null
+        val p = principalStr.toBigDecimalOrNull()
+            ?.takeIf { it > BigDecimal.ZERO && it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+            ?: return@remember null
+        val r = rateStr.toBigDecimalOrNull()
+            ?.takeIf { it >= BigDecimal.ZERO && it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+            ?: return@remember null
         val m = monthsStr.toIntOrNull()?.coerceIn(1, 600) ?: return@remember null
         runCatching { UnitAndFinanceEngine.calculateLoanAmortization(p, r, m) }.getOrNull()
     }
@@ -572,11 +580,31 @@ private fun DiscountTaxTipCard() {
     var tipStr by remember { mutableStateOf("10") }
 
     val result = remember(priceStr, discountStr, taxStr, tipStr) {
-        val price = priceStr.toBigDecimalOrNull() ?: return@remember null
-        val disc = discountStr.toBigDecimalOrNull() ?: BigDecimal.ZERO
-        val tax = taxStr.toBigDecimalOrNull() ?: BigDecimal.ZERO
-        val tip = tipStr.toBigDecimalOrNull() ?: BigDecimal.ZERO
-        UnitAndFinanceEngine.calculateDiscountTaxTip(price, disc, tax, tip)
+        val price = priceStr.toBigDecimalOrNull()
+            ?.takeIf { it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+            ?: return@remember null
+        val disc = if (discountStr.isBlank()) {
+            BigDecimal.ZERO
+        } else {
+            discountStr.toBigDecimalOrNull()
+                ?.takeIf { it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+                ?: return@remember null
+        }
+        val tax = if (taxStr.isBlank()) {
+            BigDecimal.ZERO
+        } else {
+            taxStr.toBigDecimalOrNull()
+                ?.takeIf { it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+                ?: return@remember null
+        }
+        val tip = if (tipStr.isBlank()) {
+            BigDecimal.ZERO
+        } else {
+            tipStr.toBigDecimalOrNull()
+                ?.takeIf { it.abs() <= UnitAndFinanceEngine.MAX_FINANCIAL_MAGNITUDE }
+                ?: return@remember null
+        }
+        runCatching { UnitAndFinanceEngine.calculateDiscountTaxTip(price, disc, tax, tip) }.getOrNull()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

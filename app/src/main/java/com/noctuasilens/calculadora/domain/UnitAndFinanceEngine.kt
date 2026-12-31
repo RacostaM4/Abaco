@@ -11,6 +11,7 @@ import java.math.RoundingMode
 object UnitAndFinanceEngine {
 
     val MC: MathContext = MathContext.DECIMAL128
+    val MAX_FINANCIAL_MAGNITUDE: BigDecimal = BigDecimal("1E18")
     private val HUNDRED = BigDecimal("100")
 
     enum class UnitCategory(val labelEs: String, val labelEn: String) {
@@ -156,13 +157,15 @@ object UnitAndFinanceEngine {
         compoundsPerYear: Int = 12
     ): CompoundInterestResult {
         require(principal >= BigDecimal.ZERO) { "Principal must be non-negative" }
-        require(years >= 0) { "Years must be non-negative" }
-        require(compoundsPerYear > 0) { "Compounds per year must be > 0" }
+        require(principal.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Principal exceeds safe limit" }
+        require(annualRatePct.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Annual rate exceeds safe limit" }
+        require(years in 0..1000) { "Years must be in 0..1000" }
+        require(compoundsPerYear in 1..3650) { "Compounds per year must be in 1..3650" }
 
         val rate = annualRatePct.divide(HUNDRED, MC)
         val n = BigDecimal.valueOf(compoundsPerYear.toLong())
         val periodRate = rate.divide(n, MC)
-        val totalPeriods = compoundsPerYear * years
+        val totalPeriods = Math.multiplyExact(compoundsPerYear, years)
 
         val growthFactor = if (totalPeriods == 0) {
             BigDecimal.ONE
@@ -217,7 +220,9 @@ object UnitAndFinanceEngine {
         termMonths: Int
     ): LoanAmortizationResult {
         require(principal > BigDecimal.ZERO) { "Principal must be > 0" }
+        require(principal.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Principal exceeds safe limit" }
         require(annualRatePct >= BigDecimal.ZERO) { "Annual rate must be >= 0" }
+        require(annualRatePct.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Annual rate exceeds safe limit" }
         require(termMonths in 1..600) { "Term months must be in 1..600" }
 
         val monthlyRate = annualRatePct.divide(HUNDRED, MC).divide(BigDecimal("12"), MC)
@@ -288,6 +293,10 @@ object UnitAndFinanceEngine {
         taxPct: BigDecimal,
         tipPct: BigDecimal
     ): DiscountTaxTipResult {
+        require(price.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Price exceeds safe limit" }
+        require(discountPct.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Discount exceeds safe limit" }
+        require(taxPct.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Tax exceeds safe limit" }
+        require(tipPct.abs() <= MAX_FINANCIAL_MAGNITUDE) { "Tip exceeds safe limit" }
         val original = price.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)
         val discountAmt = original.multiply(discountPct.divide(HUNDRED, MC), MC).setScale(2, RoundingMode.HALF_UP)
         val afterDiscount = original.subtract(discountAmt, MC).max(BigDecimal.ZERO)

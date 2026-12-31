@@ -47,6 +47,7 @@ import com.noctuasilens.core.design.designsystem.NoctuaEmptyState
 import com.noctuasilens.core.design.designsystem.NoctuaMonoFontFamily
 import com.noctuasilens.core.design.designsystem.NoctuaSurfaceDivider
 import com.noctuasilens.core.design.designsystem.rememberNoctuaHaptics
+import com.noctuasilens.core.security.DialogSecureScreenEffect
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -57,6 +58,7 @@ import java.util.Locale
 fun HistorySheet(
     history: List<HistoryEntry>,
     historyEnabled: Boolean,
+    flagSecureEnabled: Boolean = true,
     onSelectEntry: (HistoryEntry) -> Unit,
     onUpdateLabel: (String, String) -> Unit = { _, _ -> },
     onClearHistory: () -> Unit,
@@ -80,6 +82,7 @@ fun HistorySheet(
         containerColor = colors.surface,
         contentColor = colors.textPrimary
     ) {
+        DialogSecureScreenEffect(enabled = flagSecureEnabled)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -262,6 +265,7 @@ fun HistorySheet(
             onDismissRequest = { editingEntry = null },
             containerColor = colors.surface,
             title = {
+                DialogSecureScreenEffect(enabled = flagSecureEnabled)
                 Text(
                     text = ctr("Nombrar cálculo", "Name calculation"),
                     color = colors.textPrimary

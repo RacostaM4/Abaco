@@ -150,4 +150,25 @@ class CifraMathEngineTest {
         val sci = CifraMathEngine.formatResult(BigDecimal("1234567890123456789"))
         assertTrue("Expected scientific notation for large number, got $sci", sci.contains("E"))
     }
+
+    @Test
+    fun securityBounds_rejectsExcessiveLengthTokensAndDepthWithoutStackOverflow() {
+        evalErr("(".repeat(500) + "1", MathErrorType.INVALID_EXPRESSION)
+        evalErr("√".repeat(200) + "4", MathErrorType.INVALID_EXPRESSION)
+        evalErr("-".repeat(200) + "1", MathErrorType.INVALID_EXPRESSION)
+        evalErr("2^".repeat(200) + "2", MathErrorType.INVALID_EXPRESSION)
+
+        // Length > 512
+        evalErr("1+".repeat(300) + "1", MathErrorType.INVALID_EXPRESSION)
+        // Length <= 512 but tokens > 256
+        evalErr("1+".repeat(130) + "1", MathErrorType.INVALID_EXPRESSION)
+        // Length <= 512 and tokens <= 256 but recursion depth > 64
+        evalErr("2^".repeat(100) + "2", MathErrorType.INVALID_EXPRESSION)
+        evalErr("sin ".repeat(100) + "1", MathErrorType.INVALID_EXPRESSION)
+        val autoClosedDeep = CifraMathEngine.evaluate("(".repeat(100) + "1", AngleMode.DEG, autoCloseParens = true)
+        assertEquals(EvalResult.Error(MathErrorType.INVALID_EXPRESSION), autoClosedDeep)
+
+        // Reasonable nested expression continues to work
+        assertEquals("3", evalOk("(".repeat(12) + "1+2" + ")".repeat(12)).formatted)
+    }
 }

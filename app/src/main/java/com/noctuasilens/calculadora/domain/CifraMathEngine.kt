@@ -56,6 +56,9 @@ object CifraMathEngine {
 
     private const val MAX_FACTORIAL = 170
     private const val MAX_EXACT_INT_POWER = 9999
+    const val MAX_EXPRESSION_LENGTH = 512
+    const val MAX_TOKENS = 256
+    const val MAX_RECURSION_DEPTH = 64
 
     private sealed class Token {
         data class NumberToken(val value: BigDecimal) : Token()
@@ -74,6 +77,9 @@ object CifraMathEngine {
         angleMode: AngleMode = AngleMode.DEG,
         autoCloseParens: Boolean = false
     ): EvalResult {
+        if (rawExpression.length > MAX_EXPRESSION_LENGTH) {
+            return EvalResult.Error(MathErrorType.INVALID_EXPRESSION)
+        }
         val cleaned = rawExpression.trim()
         if (cleaned.isEmpty()) return EvalResult.Error(MathErrorType.INVALID_EXPRESSION)
 
@@ -177,6 +183,12 @@ object CifraMathEngine {
 
     private fun tokenize(expr: String): List<Token> {
         val tokens = mutableListOf<Token>()
+        fun addToken(token: Token) {
+            if (tokens.size >= MAX_TOKENS) {
+                throw CalcMathException(MathErrorType.INVALID_EXPRESSION)
+            }
+            tokens.add(token)
+        }
         var i = 0
         val n = expr.length
 
@@ -210,50 +222,50 @@ object CifraMathEngine {
                     }
                     val numStr = expr.substring(start, i)
                     if (numStr == ".") throw CalcMathException(MathErrorType.INVALID_EXPRESSION)
-                    tokens.add(Token.NumberToken(BigDecimal(numStr, MC)))
+                    addToken(Token.NumberToken(BigDecimal(numStr, MC)))
                 }
                 ch == '+' -> {
-                    tokens.add(Token.OperatorToken('+'))
+                    addToken(Token.OperatorToken('+'))
                     i++
                 }
                 ch == '-' || ch == '−' -> {
-                    tokens.add(Token.OperatorToken('-'))
+                    addToken(Token.OperatorToken('-'))
                     i++
                 }
                 ch == '*' || ch == '×' || ch == '·' -> {
-                    tokens.add(Token.OperatorToken('*'))
+                    addToken(Token.OperatorToken('*'))
                     i++
                 }
                 ch == '/' || ch == '÷' -> {
-                    tokens.add(Token.OperatorToken('/'))
+                    addToken(Token.OperatorToken('/'))
                     i++
                 }
                 ch == '^' -> {
-                    tokens.add(Token.OperatorToken('^'))
+                    addToken(Token.OperatorToken('^'))
                     i++
                 }
                 ch == '%' -> {
-                    tokens.add(Token.PercentToken)
+                    addToken(Token.PercentToken)
                     i++
                 }
                 ch == '!' -> {
-                    tokens.add(Token.FactorialToken)
+                    addToken(Token.FactorialToken)
                     i++
                 }
                 ch == '√' -> {
-                    tokens.add(Token.SqrtToken)
+                    addToken(Token.SqrtToken)
                     i++
                 }
                 ch == 'π' -> {
-                    tokens.add(Token.ConstantToken("pi"))
+                    addToken(Token.ConstantToken("pi"))
                     i++
                 }
                 ch == '(' -> {
-                    tokens.add(Token.LParen)
+                    addToken(Token.LParen)
                     i++
                 }
                 ch == ')' -> {
-                    tokens.add(Token.RParen)
+                    addToken(Token.RParen)
                     i++
                 }
                 ch.isLetter() -> {
@@ -261,10 +273,10 @@ object CifraMathEngine {
                     while (i < n && expr[i].isLetter()) i++
                     val word = expr.substring(start, i).lowercase()
                     when (word) {
-                        "sin", "cos", "tan", "ln", "log" -> tokens.add(Token.FunctionToken(word))
-                        "sqrt" -> tokens.add(Token.SqrtToken)
-                        "pi" -> tokens.add(Token.ConstantToken("pi"))
-                        "e" -> tokens.add(Token.ConstantToken("e"))
+                        "sin", "cos", "tan", "ln", "log" -> addToken(Token.FunctionToken(word))
+                        "sqrt" -> addToken(Token.SqrtToken)
+                        "pi" -> addToken(Token.ConstantToken("pi"))
+                        "e" -> addToken(Token.ConstantToken("e"))
                         else -> throw CalcMathException(MathErrorType.INVALID_EXPRESSION)
                     }
                 }
@@ -284,6 +296,9 @@ object CifraMathEngine {
             }
         }
         if (balance <= 0) return tokens
+        if (tokens.size + balance > MAX_TOKENS) {
+            throw CalcMathException(MathErrorType.INVALID_EXPRESSION)
+        }
         return tokens + List(balance) { Token.RParen }
     }
 
@@ -305,8 +320,14 @@ object CifraMathEngine {
                     current is Token.SqrtToken ||
                     current is Token.LParen
                 if (prevEndsValue && currentStartsValue) {
+                    if (out.size >= MAX_TOKENS) {
+                        throw CalcMathException(MathErrorType.INVALID_EXPRESSION)
+                    }
                     out.add(Token.OperatorToken('*'))
                 }
+            }
+            if (out.size >= MAX_TOKENS) {
+                throw CalcMathException(MathErrorType.INVALID_EXPRESSION)
             }
             out.add(current)
         }
@@ -323,6 +344,18 @@ object CifraMathEngine {
         private val angleMode: AngleMode
     ) {
         private var pos = 0
+        private var depth = 0
+
+        private inline fun <T> withDepth(block: () -> T): T {
+            if (++depth > MAX_RECURSION_DEPTH) {
+                throw CalcMathException(MathErrorType.INVALID_EXPRESSION)
+            }
+            return try {
+                block()
+            } finally {
+                depth--
+            }
+        }
 
         private fun peek(): Token? = if (pos < tokens.size) tokens[pos] else null
 
@@ -337,7 +370,7 @@ object CifraMathEngine {
         }
 
         // expression := term ( ('+' | '-') term )*
-        private fun parseExpression(): BigDecimal {
+        private fun parseExpression(): BigDecimal = withDepth {
             var left = parseTerm().value
             while (true) {
                 val next = peek()
@@ -359,7 +392,7 @@ object CifraMathEngine {
                     break
                 }
             }
-            return left
+            left
         }
 
         // term := unary ( ('*' | '/') unary )*
@@ -397,16 +430,16 @@ object CifraMathEngine {
             return when {
                 next is Token.OperatorToken && next.op == '+' -> {
                     consume()
-                    parseUnary()
+                    withDepth { parseUnary() }
                 }
                 next is Token.OperatorToken && next.op == '-' -> {
                     consume()
-                    val operand = parseUnary()
+                    val operand = withDepth { parseUnary() }
                     TermValue(operand.value.negate(), operand.isDirectPercent)
                 }
                 next is Token.SqrtToken -> {
                     consume()
-                    val operand = parseUnary().value
+                    val operand = withDepth { parseUnary() }.value
                     TermValue(bigDecimalSqrt(operand, MC), false)
                 }
                 else -> parsePower()
@@ -419,7 +452,7 @@ object CifraMathEngine {
             val next = peek()
             return if (next is Token.OperatorToken && next.op == '^') {
                 consume()
-                val exponent = parseUnary().value
+                val exponent = withDepth { parseUnary() }.value
                 TermValue(computePower(base.value, exponent), false)
             } else {
                 base
@@ -470,7 +503,7 @@ object CifraMathEngine {
                         consume()
                         inner
                     } else {
-                        parseUnary().value
+                        withDepth { parseUnary() }.value
                     }
                     applyFunction(next.name, arg)
                 }

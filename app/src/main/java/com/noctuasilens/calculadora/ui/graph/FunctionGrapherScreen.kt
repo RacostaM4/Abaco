@@ -81,7 +81,7 @@ fun FunctionGrapherScreen(
     ) {
         OutlinedTextField(
             value = exprText,
-            onValueChange = { exprText = it },
+            onValueChange = { exprText = it.take(FunctionExpressionEvaluator.MAX_EXPRESSION_LENGTH) },
             label = { Text(ctr("Función f(x)", "Function f(x)")) },
             singleLine = true,
             isError = exprText.isNotBlank() && compiled == null,

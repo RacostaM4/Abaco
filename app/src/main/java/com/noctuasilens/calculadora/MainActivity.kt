@@ -90,8 +90,8 @@ class MainActivity : ComponentActivity() {
                 NoctuaAboutConfig(
                     brand = NoctuaAppBrand.ABACO,
                     appName = "Ábaco",
-                    versionName = "0.2.0-alpha",
-                    versionCode = 2,
+                    versionName = "0.2.1-alpha",
+                    versionCode = 3,
                     securityBadgeEs = "100% Offline · DECIMAL128 · AES-256-GCM · 0 red",
                     securityBadgeEn = "100% Offline · DECIMAL128 · AES-256-GCM · 0 network",
                     supportEmail = "soporte@noctuasecurity.org",
@@ -279,6 +279,7 @@ class MainActivity : ComponentActivity() {
                                     HistorySheet(
                                         history = uiState.history,
                                         historyEnabled = uiState.settings.historyEnabled,
+                                        flagSecureEnabled = uiState.settings.flagSecureEnabled,
                                         onSelectEntry = viewModel::reuseHistoryEntry,
                                         onUpdateLabel = viewModel::updateHistoryLabel,
                                         onClearHistory = viewModel::clearHistory,

@@ -1,59 +1,85 @@
 package com.noctuasilens.calculadora.data.storage
 
 import android.content.Context
+import androidx.core.util.AtomicFile
 import com.noctuasilens.calculadora.domain.model.HistoryEntry
 import com.noctuasilens.core.crypto.AndroidKeyStoreProvider
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import javax.crypto.SecretKey
 
 /**
  * Local-only AES-256-GCM encrypted calculation history store backed by AndroidKeyStore.
- * Uses atomic temp-file replacement to prevent torn writes.
+ * Uses [AtomicFile] for crash-safe atomic writes and fails closed on decrypt/load errors
+ * so unreadable history files are never silently overwritten until explicitly wiped.
  */
 class EncryptedHistoryRepository(
     context: Context,
     private val maxEntries: Int = DEFAULT_MAX_ENTRIES
 ) {
     private val historyFile = File(context.filesDir, HISTORY_FILE_NAME)
-    private val tempFile = File(context.filesDir, "$HISTORY_FILE_NAME.tmp")
+    private val backupFile = File(context.filesDir, "$HISTORY_FILE_NAME.bak")
+    private val legacyTempFile = File(context.filesDir, "$HISTORY_FILE_NAME.tmp")
+    private val atomicFile = AtomicFile(historyFile)
+
+    @Volatile
+    var lastLoadFailed: Boolean = false
+        private set
 
     @Synchronized
-    fun loadHistory(): List<HistoryEntry> {
-        if (!historyFile.exists()) return emptyList()
+    fun loadHistoryResult(): Result<List<HistoryEntry>> {
+        if (!historyFile.exists() && !backupFile.exists()) {
+            lastLoadFailed = false
+            return Result.success(emptyList())
+        }
         return try {
-            val envelope = historyFile.readBytes()
+            val envelope = atomicFile.readFully()
             val key = getOrCreateKey()
-            HistoryCodec.decryptAndDecode(envelope, key)
+            val entries = HistoryCodec.decryptAndDecode(envelope, key)
                 .sortedByDescending { it.timestampMs }
                 .take(maxEntries)
-        } catch (_: Exception) {
-            emptyList()
+            lastLoadFailed = false
+            Result.success(entries)
+        } catch (e: Exception) {
+            lastLoadFailed = true
+            Result.failure(e)
         }
     }
 
     @Synchronized
-    fun saveHistory(entries: List<HistoryEntry>) {
+    fun loadHistory(): List<HistoryEntry> =
+        loadHistoryResult().getOrElse { emptyList() }
+
+    @Synchronized
+    fun saveHistory(entries: List<HistoryEntry>): Boolean {
+        if (lastLoadFailed) {
+            return false
+        }
         val capped = entries.take(maxEntries)
         val key = getOrCreateKey()
         val envelope = HistoryCodec.encodeAndEncrypt(capped, key)
-        tempFile.writeBytes(envelope)
-        if (!tempFile.renameTo(historyFile)) {
-            if (historyFile.exists() && !historyFile.delete()) {
-                tempFile.delete()
-                throw IOException("Failed to replace encrypted history file")
+        var stream: FileOutputStream? = null
+        try {
+            stream = atomicFile.startWrite()
+            stream.write(envelope)
+            stream.flush()
+            atomicFile.finishWrite(stream)
+            stream = null
+            return true
+        } catch (e: IOException) {
+            if (stream != null) {
+                atomicFile.failWrite(stream)
             }
-            if (!tempFile.renameTo(historyFile)) {
-                historyFile.writeBytes(envelope)
-                tempFile.delete()
-            }
+            throw e
         }
     }
 
     @Synchronized
     fun wipeAll() {
-        if (tempFile.exists()) tempFile.delete()
-        if (historyFile.exists()) historyFile.delete()
+        if (legacyTempFile.exists()) legacyTempFile.delete()
+        atomicFile.delete()
+        lastLoadFailed = false
     }
 
     private fun getOrCreateKey(): SecretKey =

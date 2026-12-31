@@ -1,9 +1,7 @@
 package com.noctuasilens.calculadora.ui.home
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.widget.Toast
+import com.noctuasilens.core.security.SensitiveClipboardHelper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -287,8 +285,11 @@ fun CifraHomeScreen(
                                 .clickable(enabled = canCopy) {
                                     val value = onCopyResult()
                                     if (value.isNotEmpty()) {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        cm?.setPrimaryClip(ClipData.newPlainText("Ábaco", value))
+                                        SensitiveClipboardHelper.copySensitive(
+                                            context = context,
+                                            label = "Ábaco",
+                                            secret = value
+                                        )
                                         haptics.securityConfirm()
                                         Toast.makeText(context, copiedToast, Toast.LENGTH_SHORT).show()
                                     }
